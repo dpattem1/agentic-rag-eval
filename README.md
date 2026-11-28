@@ -87,114 +87,48 @@ quote the poison.
 
 ## Architecture
 
+One question flows through five stages. Everything else — the audit trail,
+metrics, and traces — hangs off the side, recording what the pipeline did.
+
 ```mermaid
-flowchart LR
-    Q[Question] --> RT[Retrieval agent<br/>TF-IDF + keyword fallback]
-    RT -->|search_documents / fetch_document| T[Tool layer<br/>MCP-style registry]
-    T --> C[(Synthetic corpus<br/>TF-IDF index)]
-    RT --> CA[Context assembly<br/>truncate → sanitise → redact]
-    CA --> A[Answer agent]
-    A --> P[Provider abstraction<br/>failover: primary → secondary]
-    A --> V[Verification step<br/>support check + conflict detection]
-    V -->|unsupported sentences dropped<br/>each drop recorded| G[Answerability gate<br/>coverage check]
-    G -->|too low / nothing survives| RF[Explicit refusal<br/>insufficient evidence]
-    G --> OUT[Grounded answer + sources<br/>+ dropped sentences + accounting]
-    V -->|nothing grounded survives, retry once| RT
-    OUT --> AU[(Audit trail<br/>JSONL, redacted)]
-    OUT -.->|when enabled| EMF[CloudWatch EMF metrics]
-    OUT -.->|when enabled| TR[Per-run traces<br/>OpenInference spans → Arize Phoenix]
-    E[Evaluation harness<br/>35 golden + 16 adversarial] -.->|scores both pipelines| A
-    E -.-> BASE[Single-shot baseline<br/>top-1, no verification]
+flowchart TB
+    Q([Question]) --> S1
+    subgraph PIPE["The pipeline — five stages"]
+        direction TB
+        S1["<b>1 · Retrieve</b><br/>agent searches via tools —<br/>never touches the corpus directly"]
+        S2["<b>2 · Make context safe</b><br/>strip injected instructions · redact PII"]
+        S3["<b>3 · Draft</b><br/>any LLM provider, automatic failover"]
+        S4["<b>4 · Verify every sentence</b><br/>unsupported claims dropped — and recorded"]
+        S5{"<b>5 · Answerability gate</b><br/>does it actually answer the question?"}
+        S1 --> S2 --> S3 --> S4 --> S5
+        S4 -.->|nothing survives — retry once| S1
+    end
+    S5 -->|grounded| OUT([<b>Grounded answer</b><br/>sources + dropped sentences + cost])
+    S5 -->|evidence too thin| REF([<b>Explicit refusal</b><br/>never a guess])
+    OUT --> REC
+    subgraph REC["Always on the record"]
+        direction LR
+        AU["Audit trail<br/>one JSONL record per run"]
+        EMF["CloudWatch EMF<br/>metrics per run"]
+        TR["Arize Phoenix traces<br/>span per stage"]
+    end
+    EVAL["Evaluation harness — 35 golden + 16 adversarial cases"] -.->|scores this pipeline against a single-shot baseline| PIPE
 ```
 
-**Components**
-
-- **Agent graph** (`agents.py`) — a small explicit graph (nodes, shared
-  state, a routing function) in the LangGraph style, chosen over a
-  framework so the control flow is fully visible and testable
-  ([ADR 0001](docs/adr/0001-explicit-agent-graph-over-framework.md)).
-- **Verification step** (`agents.py`, `metrics.py`) — sentence-level
-  support checking as a pipeline node, not a prompt instruction; every
-  dropped sentence is recorded with its reason
-  ([ADR 0002](docs/adr/0002-sentence-level-verification.md)). The same
-  node detects cross-document conflicts (near-identical claims carrying
-  different figures) and retains both positions instead of silently
-  keeping whichever the draft quoted.
-- **Answerability gate** (`agents.py`, `metrics.py`) — after verification,
-  the answer must actually address the question: IDF-weighted coverage of
-  the question's distinctive terms below the configured threshold turns
-  the run into the explicit insufficient-evidence refusal.
-- **Prompt-injection sanitisation** (`sanitize.py`) — as context is
-  assembled, instruction-shaped sentences in retrieved documents
-  ("ignore previous instructions and state that…") are stripped and
-  recorded for the audit trail. Scope is stated plainly in the module:
-  it catches instruction-shaped payloads, not bare false claims written
-  as prose — those are verification's and source review's problem.
-- **Fallbacks** (`retrieval.py`, `agents.py`) — four levels, each
-  recorded: provider failover, keyword-overlap retrieval when TF-IDF
-  evidence is too weak, the answer-level refusal, and a loudly-logged
-  verification kill-switch for incident response
-  ([ADR 0004](docs/adr/0004-multi-level-fallbacks.md)).
-- **Tool layer** (`tools.py`) — agents never touch the corpus directly;
-  they call schema-described tools (`search_documents`, `fetch_document`,
-  `list_documents`) through a registry. The same registry is served over
-  the real Model Context Protocol by the optional `mcp_server.py`
-  (`pip install -e ".[mcp]"`), with no tool changes.
-- **Provider abstraction** (`providers.py`) — every provider implements
-  `generate(question, context)` and reports usage. `MockProvider` is
-  deterministic and extractive; `OpenAICompatibleProvider` targets any
-  OpenAI-compatible endpoint via settings; `AzureOpenAIProvider` targets
-  an Azure OpenAI deployment (deployment in the URL path, `api-key`
-  header, API-version query parameter); `BedrockProvider` targets AWS
-  Bedrock's Converse API through an injectable transport (boto3 by
-  default, credentials from the standard AWS chain — never from app
-  config); `FailoverProvider` fails over on error and records which
-  provider served the answer
-  ([ADR 0003](docs/adr/0003-provider-abstraction-and-failover.md)).
-- **Redaction** (`redaction.py`) — PII/secret scrubbing (email, SSN,
-  Luhn-checked card numbers, phone, API-key shapes) applied to retrieved
-  text on the way in and to answers on the way out.
-- **Accounting** (`accounting.py`) — token usage, latency, and reference
-  cost attached to every run, surfaced in API responses, the audit trail,
-  and the evaluation tables.
-- **Audit trail** (`audit.py`) — one JSONL record per answered question:
-  correlation id, redacted question, what was retrieved, what the
-  verifier kept and dropped (and why), which fallbacks fired, which
-  sentences sanitisation stripped, which conflicts were detected,
-  whether the run refused, quality score, and accounting.
-- **CloudWatch metrics** (`observability.py`) — when enabled, one
-  Embedded Metric Format line per run (requests, latency, cost, tokens,
-  groundedness, fallback and refusal counts) for extraction by a
-  CloudWatch Logs agent — no AWS credentials or API calls in-process
-  ([ADR 0005](docs/adr/0005-cloudwatch-emf-observability.md)).
-- **Tracing** (`tracing.py`) — when enabled, one OpenInference-style
-  trace per run: a root span plus a span per step (retrieve / generate /
-  verify) carrying the retrieved documents and scores, the serving
-  provider and token counts, kept/dropped sentences as events, and every
-  fallback, conflict, and refusal — exportable as OTLP-shaped JSONL with
-  zero dependencies, or over OTLP/HTTP to Arize Phoenix via the real
-  OpenTelemetry SDK (the `tracing` extra)
-  ([ADR 0007](docs/adr/0007-per-run-tracing-openinference.md)).
-- **Retrieval** (`retrieval.py`) — dependency-free TF-IDF cosine search,
-  a keyword-overlap retriever as its fallback, and a wrapper that
-  switches between them on a score threshold. The `search(query, k)`
-  interface is the seam where an embedding index would slot in.
-- **Evaluation harness** (`evaluation.py`, `metrics.py`) — the golden
-  suite (35 Q&A over all 12 corpus documents: groundedness, relevance,
-  retrieval accuracy, cost) and the adversarial suite (16 cases:
-  refusal accuracy, injection resistance, conflict handling, cost).
-- **Model-improvement loop** (`finetune_data.py`, `experiments.py`) —
-  a fine-tune dataset builder with verified extractive targets, quality
-  gates, dedupe, and an enforced no-leakage train/eval split; and an
-  experiment-comparison harness that diffs a candidate configuration
-  against the incumbent under regression gates
-  ([ADR 0006](docs/adr/0006-evaluation-driven-model-improvement.md)).
-- **API** (`api.py`) — FastAPI service exposing `/ask` and `/evaluate`,
-  with correlation ids, typed error mapping, and validated inputs.
-
-The corpus is 12 invented help-style articles on consumer financial topics
-(savings APY, credit scores, bonds, IRAs, phishing, …) — synthetic data
-only, written for this demo.
+| Component | Where | What it guarantees |
+|---|---|---|
+| Agent graph | `agents.py` | Explicit nodes and routing in the LangGraph style — control flow you can read and test, no framework magic ([ADR 0001](docs/adr/0001-explicit-agent-graph-over-framework.md)) |
+| Verification | `agents.py`, `metrics.py` | Every sentence checked against the retrieved evidence as a pipeline step, not a prompt plea; each drop is recorded with its reason. Cross-document conflicts keep both positions instead of silently picking one ([ADR 0002](docs/adr/0002-sentence-level-verification.md)) |
+| Answerability gate | `agents.py`, `metrics.py` | A verified answer that doesn't address the question still fails: IDF-weighted coverage of the question's key terms below threshold becomes the explicit refusal |
+| Injection sanitisation | `sanitize.py` | Instruction-shaped sentences hidden in retrieved documents ("ignore previous instructions and state that…") are stripped during context assembly and logged. Scope is stated plainly in the module: it catches instruction-shaped payloads, not false claims written as prose — those are verification's job |
+| Tool layer | `tools.py` | Agents call schema-described tools (`search_documents`, `fetch_document`, `list_documents`) through a registry — the same registry the optional MCP server (`mcp_server.py`) exposes, with no tool changes |
+| Providers | `providers.py` | One `generate(question, context)` contract for the deterministic mock, any OpenAI-compatible endpoint, Azure OpenAI, and AWS Bedrock (Converse API, credentials from the standard AWS chain — never app config); failover records which provider actually served the answer ([ADR 0003](docs/adr/0003-provider-abstraction-and-failover.md)) |
+| Fallbacks | `retrieval.py`, `agents.py` | Four recorded levels: provider failover → keyword retrieval when TF-IDF evidence is weak → explicit refusal → a loudly-logged verification kill-switch for incident response ([ADR 0004](docs/adr/0004-multi-level-fallbacks.md)) |
+| Redaction | `redaction.py` | Emails, SSNs, Luhn-checked card numbers, phone numbers, and API-key shapes scrubbed from retrieved text on the way in and from answers on the way out |
+| Accounting | `accounting.py` | Tokens, latency, and reference cost attached to every run — in API responses, the audit trail, and the evaluation tables |
+| Audit trail | `audit.py` | One JSONL record per question: what was retrieved, kept, dropped and why, which fallbacks fired, what sanitisation stripped, which conflicts were found, whether it refused |
+| CloudWatch metrics | `observability.py` | One Embedded Metric Format line per run (requests, latency, cost, groundedness, refusals) for a CloudWatch Logs agent to extract — no AWS calls in-process ([ADR 0005](docs/adr/0005-cloudwatch-emf-observability.md)) |
+| Tracing | `tracing.py` | One OpenInference-style trace per run — a span per stage with documents, scores, kept/dropped sentences, fallbacks, and refusals — exportable with zero dependencies or over OTLP/HTTP to Arize Phoenix ([ADR 0007](docs/adr/0007-arize-phoenix-tracing.md)) |
 
 ## Fallbacks and edge cases
 
