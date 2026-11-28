@@ -1,0 +1,110 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-rag-eval"
+version = "0.4.0"
+description = "Agentic RAG with a verification step, proven by its own evaluation harness — business-first design, enterprise engineering standards."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Dinesh Pattem" }]
+keywords = ["rag", "llm", "agents", "evaluation", "groundedness", "mcp"]
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn==0.34.0",
+    "pydantic==2.10.4",
+    "pydantic-settings==2.7.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.4",
+    "pytest-cov==6.0.0",
+    "httpx==0.28.1",
+    "ruff==0.9.2",
+    "mypy==1.14.1",
+]
+mcp = ["mcp>=1.2"]
+# OTLP trace export to Arize Phoenix / any OTLP collector (ADR 0007). The
+# recording path itself is dependency-free; only the OTLP exporter needs
+# the SDK.
+tracing = [
+    "opentelemetry-sdk>=1.27",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
+    "openinference-semantic-conventions>=0.1.12",
+]
+# AWS Bedrock provider transport (ADR 0003). Imported lazily; credentials
+# come from the standard AWS chain, never from app configuration.
+bedrock = ["boto3>=1.35"]
+
+[project.urls]
+Homepage = "https://github.com/dpattem1/agentic-rag-eval"
+
+[tool.setuptools.packages.find]
+include = ["agentic_rag_eval*"]
+
+# ---------------------------------------------------------------------------
+# Linting (ruff). Pragmatic enterprise set: correctness, imports, upgrades,
+# common bug patterns — formatted with ruff's formatter at 100 columns.
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RET", "PLR0913"]
+ignore = [
+    "PLR0913", # too-many-arguments: settings/DTO constructors are deliberate
+]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.ruff.lint.per-file-ignores]
+# corpus.py is data, not code: its lines are prose sentences inside string
+# literals, where wrapping would corrupt the content the metrics tokenise.
+"agentic_rag_eval/corpus.py" = ["E501"]
+
+# ---------------------------------------------------------------------------
+# Type checking (mypy). Strict where it pays: every function annotated,
+# no untyped defs, Optional handled explicitly. Any-generics are tolerated
+# at the tool/JSON boundary, where payloads are genuinely dynamic.
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.11"
+strict_optional = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+no_implicit_reexport = true
+show_error_codes = true
+
+[[tool.mypy.overrides]]
+module = ["mcp.*", "uvicorn.*"]
+ignore_missing_imports = true
+
+# Optional extras: present in CI and in a full local install, absent in a
+# bare ".[dev]" environment — either way the type check must pass.
+[[tool.mypy.overrides]]
+module = ["boto3.*", "opentelemetry.*", "openinference.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------------------
+# Tests + coverage. The suite must stay above the floor in CI.
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["agentic_rag_eval"]
+branch = true
+omit = ["agentic_rag_eval/mcp_server.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
