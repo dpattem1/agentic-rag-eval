@@ -92,8 +92,6 @@ metrics, and traces — hangs off the side, recording what the pipeline did.
 
 ![Architecture — the five-stage pipeline](docs/architecture.svg)
 
-*Diagram source: [docs/architecture.mmd](docs/architecture.mmd) — renders as a live diagram on the web; the image above is what the GitHub app shows.*
-
 | Component | Where | What it guarantees |
 |---|---|---|
 | Agent graph | `agents.py` | Explicit nodes and routing in the LangGraph style — control flow you can read and test, no framework magic ([ADR 0001](docs/adr/0001-explicit-agent-graph-over-framework.md)) |
