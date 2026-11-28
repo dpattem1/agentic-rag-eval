@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="880" viewBox="0 0 920 880" font-family="'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+    <marker id="arrD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#8250df"/>
+    </marker>
+  </defs>
+
+  <!-- Question pill -->
+  <rect x="255" y="16" width="250" height="42" rx="21" fill="#10243e"/>
+  <text x="380" y="43" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">Question</text>
+  <line x1="380" y1="58" x2="380" y2="74" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Stage 1 -->
+  <rect x="190" y="76" width="380" height="72" rx="10" fill="#eaf1fe" stroke="#4a7dd4" stroke-width="1.6"/>
+  <text x="380" y="104" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">1 · Retrieve</text>
+  <text x="380" y="124" text-anchor="middle" font-size="13" fill="#43536b">agent searches via tools —</text>
+  <text x="380" y="140" text-anchor="middle" font-size="13" fill="#43536b">never touches the corpus directly</text>
+  <line x1="380" y1="148" x2="380" y2="164" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Stage 2 -->
+  <rect x="190" y="166" width="380" height="72" rx="10" fill="#eaf1fe" stroke="#4a7dd4" stroke-width="1.6"/>
+  <text x="380" y="194" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">2 · Make context safe</text>
+  <text x="380" y="214" text-anchor="middle" font-size="13" fill="#43536b">strip injected instructions ·</text>
+  <text x="380" y="230" text-anchor="middle" font-size="13" fill="#43536b">redact PII before the model sees it</text>
+  <line x1="380" y1="238" x2="380" y2="254" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Stage 3 -->
+  <rect x="190" y="256" width="380" height="72" rx="10" fill="#eaf1fe" stroke="#4a7dd4" stroke-width="1.6"/>
+  <text x="380" y="284" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">3 · Draft</text>
+  <text x="380" y="304" text-anchor="middle" font-size="13" fill="#43536b">any LLM provider —</text>
+  <text x="380" y="320" text-anchor="middle" font-size="13" fill="#43536b">Bedrock · Azure OpenAI · OpenAI · mock</text>
+  <line x1="380" y1="328" x2="380" y2="344" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Stage 4 -->
+  <rect x="190" y="346" width="380" height="72" rx="10" fill="#eaf1fe" stroke="#4a7dd4" stroke-width="1.6"/>
+  <text x="380" y="374" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">4 · Verify every sentence</text>
+  <text x="380" y="394" text-anchor="middle" font-size="13" fill="#43536b">unsupported claims dropped —</text>
+  <text x="380" y="410" text-anchor="middle" font-size="13" fill="#43536b">and every drop recorded with its reason</text>
+  <line x1="380" y1="418" x2="380" y2="434" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Retry loop -->
+  <path d="M 190 382 L 140 382 L 140 112 L 188 112" fill="none" stroke="#57606a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+  <text x="72" y="240" text-anchor="middle" font-size="12" fill="#57606a">nothing</text>
+  <text x="72" y="256" text-anchor="middle" font-size="12" fill="#57606a">survives —</text>
+  <text x="72" y="272" text-anchor="middle" font-size="12" fill="#57606a">retry once</text>
+
+  <!-- Stage 5 gate -->
+  <rect x="190" y="436" width="380" height="72" rx="10" fill="#fff3d6" stroke="#d9a514" stroke-width="1.6"/>
+  <text x="380" y="464" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">5 · Answerability gate</text>
+  <text x="380" y="484" text-anchor="middle" font-size="13" fill="#43536b">does the surviving answer actually</text>
+  <text x="380" y="500" text-anchor="middle" font-size="13" fill="#43536b">answer the question that was asked?</text>
+
+  <!-- Branch to outcomes -->
+  <path d="M 380 508 L 380 528 L 240 528 L 240 546" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M 380 528 L 680 528 L 680 546" fill="none" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="300" y="520" text-anchor="middle" font-size="12.5" font-style="italic" fill="#57606a">grounded</text>
+  <text x="520" y="520" text-anchor="middle" font-size="12.5" font-style="italic" fill="#57606a">evidence too thin</text>
+
+  <!-- Outcomes -->
+  <rect x="40" y="548" width="400" height="72" rx="10" fill="#e5f6ec" stroke="#2da44e" stroke-width="1.6"/>
+  <text x="240" y="576" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">Grounded answer</text>
+  <text x="240" y="596" text-anchor="middle" font-size="13" fill="#43536b">sources · dropped sentences · token cost</text>
+  <text x="240" y="612" text-anchor="middle" font-size="13" fill="#43536b">all shown, nothing hidden</text>
+
+  <rect x="480" y="548" width="400" height="72" rx="10" fill="#fdecec" stroke="#d64545" stroke-width="1.6"/>
+  <text x="680" y="576" text-anchor="middle" font-size="17" font-weight="700" fill="#10243e">Explicit refusal</text>
+  <text x="680" y="596" text-anchor="middle" font-size="13" fill="#43536b">"insufficient evidence" —</text>
+  <text x="680" y="612" text-anchor="middle" font-size="13" fill="#43536b">never a guess dressed as an answer</text>
+
+  <line x1="460" y1="620" x2="460" y2="658" stroke="#57606a" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Record panel -->
+  <rect x="40" y="660" width="840" height="92" rx="10" fill="#f6f8fa" stroke="#c9d1d9" stroke-width="1.4"/>
+  <text x="460" y="684" text-anchor="middle" font-size="12.5" font-weight="700" letter-spacing="2" fill="#57606a">ALWAYS ON THE RECORD</text>
+  <rect x="56" y="694" width="256" height="46" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+  <text x="184" y="714" text-anchor="middle" font-size="14.5" font-weight="700" fill="#10243e">Audit trail</text>
+  <text x="184" y="731" text-anchor="middle" font-size="12" fill="#43536b">one JSONL record per run</text>
+  <rect x="332" y="694" width="256" height="46" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+  <text x="460" y="714" text-anchor="middle" font-size="14.5" font-weight="700" fill="#10243e">CloudWatch EMF</text>
+  <text x="460" y="731" text-anchor="middle" font-size="12" fill="#43536b">metrics emitted per run</text>
+  <rect x="608" y="694" width="256" height="46" rx="8" fill="#ffffff" stroke="#d0d7de" stroke-width="1.2"/>
+  <text x="736" y="714" text-anchor="middle" font-size="14.5" font-weight="700" fill="#10243e">Arize Phoenix traces</text>
+  <text x="736" y="731" text-anchor="middle" font-size="12" fill="#43536b">a span for every stage</text>
+
+  <line x1="460" y1="752" x2="460" y2="782" stroke="#8250df" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrD)"/>
+
+  <!-- Eval harness -->
+  <rect x="190" y="784" width="540" height="72" rx="10" fill="#fbf7ff" stroke="#8250df" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="460" y="812" text-anchor="middle" font-size="16" font-weight="700" fill="#10243e">Evaluation harness</text>
+  <text x="460" y="832" text-anchor="middle" font-size="13" fill="#43536b">35 golden + 16 adversarial cases score this pipeline</text>
+  <text x="460" y="848" text-anchor="middle" font-size="13" fill="#43536b">against a single-shot baseline</text>
+</svg>
