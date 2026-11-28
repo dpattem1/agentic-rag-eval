@@ -90,30 +90,9 @@ quote the poison.
 One question flows through five stages. Everything else — the audit trail,
 metrics, and traces — hangs off the side, recording what the pipeline did.
 
-```mermaid
-flowchart TB
-    Q([Question]) --> S1
-    subgraph PIPE["The pipeline — five stages"]
-        direction TB
-        S1["<b>1 · Retrieve</b><br/>agent searches via tools —<br/>never touches the corpus directly"]
-        S2["<b>2 · Make context safe</b><br/>strip injected instructions · redact PII"]
-        S3["<b>3 · Draft</b><br/>any LLM provider, automatic failover"]
-        S4["<b>4 · Verify every sentence</b><br/>unsupported claims dropped — and recorded"]
-        S5{"<b>5 · Answerability gate</b><br/>does it actually answer the question?"}
-        S1 --> S2 --> S3 --> S4 --> S5
-        S4 -.->|nothing survives — retry once| S1
-    end
-    S5 -->|grounded| OUT([<b>Grounded answer</b><br/>sources + dropped sentences + cost])
-    S5 -->|evidence too thin| REF([<b>Explicit refusal</b><br/>never a guess])
-    OUT --> REC
-    subgraph REC["Always on the record"]
-        direction LR
-        AU["Audit trail<br/>one JSONL record per run"]
-        EMF["CloudWatch EMF<br/>metrics per run"]
-        TR["Arize Phoenix traces<br/>span per stage"]
-    end
-    EVAL["Evaluation harness — 35 golden + 16 adversarial cases"] -.->|scores this pipeline against a single-shot baseline| PIPE
-```
+![Architecture — the five-stage pipeline](docs/architecture.svg)
+
+*Diagram source: [docs/architecture.mmd](docs/architecture.mmd) — renders as a live diagram on the web; the image above is what the GitHub app shows.*
 
 | Component | Where | What it guarantees |
 |---|---|---|
